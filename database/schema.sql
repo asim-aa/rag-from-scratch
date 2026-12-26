@@ -22,5 +22,9 @@ CREATE TABLE tasks (
     -- (YYYY-MM-DD). This form sorts correctly as plain text.
     -- date(x) returns x unchanged only when x is a real date in that form.
     due_date      TEXT NOT NULL CHECK (due_date IS date(due_date)),
-    created_date  TEXT NOT NULL CHECK (created_date IS date(created_date))
+    created_date  TEXT NOT NULL CHECK (created_date IS date(created_date)),
+
+    -- Embedding of task_desc as a JSON array of numbers. NULL until
+    -- src/vectorize_data.py fills it in.
+    task_desc_vector TEXT
 );
