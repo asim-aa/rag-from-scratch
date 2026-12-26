@@ -1,7 +1,19 @@
 # rag-from-scratch
 
 A small RAG (retrieval-augmented generation) application, built step by step to
-learn databases, backend development and AI engineering.
+learn databases, backend development and AI engineering. Ask a question about a
+list of tasks; it finds the most relevant ones and a local model answers from them.
+
+## Architecture
+
+```
+schema.sql + sampledata.sql ──> tasks.db <── vectorize_data.py ──> embeds.py
+                                   │                                  ▲
+client ── POST /chat ──> server.py ┴── read records and vectors       │
+                             │  embed the question ───────────────────┘
+                             │  rank by cosine similarity, take top 3
+                             └─ records + question ──> Ollama ──> answer
+```
 
 ## Current scope and status
 
@@ -9,8 +21,12 @@ learn databases, backend development and AI engineering.
 sample records.
 
 **Phase 2 (embeddings and vectorization): complete.** Each task description is
-embedded locally with `all-MiniLM-L6-v2` and stored as JSON. There is no search,
-retrieval, server or generative model yet.
+embedded locally with `all-MiniLM-L6-v2` and stored as JSON.
+
+**Phase 3 (RAG API): complete.** `POST /chat` retrieves relevant tasks and
+generates an answer with `granite4.2:3b` through Ollama. There is no frontend,
+authentication or conversation memory. See the limitations in
+[docs/PHASE_03.md](docs/PHASE_03.md#limitations-seen-in-testing).
 
 ## Directory structure
 
@@ -21,9 +37,11 @@ rag-from-scratch/
 │   └── sampledata.sql
 ├── docs/
 │   ├── PHASE_01.md
-│   └── PHASE_02.md
+│   ├── PHASE_02.md
+│   └── PHASE_03.md
 ├── src/
 │   ├── embeds.py
+│   ├── server.py
 │   └── vectorize_data.py
 ├── requirements.txt
 ├── README.md
@@ -38,9 +56,11 @@ rag-from-scratch/
 | `database/sampledata.sql` | Inserts 10 fictional tasks |
 | `src/embeds.py` | Turns text into a 384-number embedding |
 | `src/vectorize_data.py` | Adds the vector column if needed and fills it |
+| `src/server.py` | REST API: retrieval, prompt and generation |
 | `requirements.txt` | Pinned Python dependencies |
 | `docs/PHASE_01.md` | Learning notes and practice for Phase 1 |
 | `docs/PHASE_02.md` | Learning notes and practice for Phase 2 |
+| `docs/PHASE_03.md` | Learning notes and practice for Phase 3 |
 | `.gitignore` | Keeps generated and private files out of Git |
 
 `database/tasks.db` is generated locally and not committed.
@@ -55,6 +75,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Generation needs [Ollama](https://ollama.com) running, with the model:
+
+```bash
+ollama list                  # is granite4.2:3b there?
+ollama pull granite4.2:3b    # if not (2.2 GB)
+```
+
 ## Initialize the database
 
 ```bash
@@ -66,6 +93,21 @@ python src/vectorize_data.py
 
 To upgrade an existing Phase 1 database, run only the last command. The first run
 downloads the model (about 90 MB).
+
+## Run the server
+
+```bash
+source .venv/bin/activate
+uvicorn server:app --app-dir src --port 8001
+```
+
+Then open <http://localhost:8001/docs>, or in another terminal:
+
+```bash
+curl -s -X POST http://localhost:8001/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "Which tasks involve authentication?"}' | python3 -m json.tool
+```
 
 ## Inspect the database
 
