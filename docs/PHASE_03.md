@@ -20,7 +20,7 @@ them to the prompt, then let a model **write** an answer from them.
         │
         │ 1. embed(question) ───────────> embeds.py (all-MiniLM-L6-v2)
         │ 2. SELECT records + vectors <── tasks.db (read-only)
-        │ 3. cosine similarity, sort, keep top 3             RETRIEVAL
+        │ 3. cosine similarity, sort, keep top 4             RETRIEVAL
         │ 4. instructions + records + question               AUGMENTATION
         │ 5. HTTP POST ─────────────────> Ollama (granite4.2:3b)   GENERATION
         ▼
@@ -116,12 +116,12 @@ similarity = 4 / (√5 × √5) = 4 / 5 = 0.8
 |---|---|
 | `LIKE '%locked out%'` | none |
 | `LIKE '%profile%'` | none |
-| Semantic: "Is anyone looking into people being locked out of their profiles?" | 2 (0.32), 1 (0.30), 3 (0.17) |
+| Semantic: "Is anyone looking into people being locked out of their profiles?" | 2 (0.32), 1 (0.30), 3 (0.17), 8 (0.09) |
 
 ### Ranking and top-k retrieval
 - **Why:** a prompt should hold the useful records, not everything.
 - **What:** sort by score and keep the first `k`.
-- **How here:** `TOP_K = 3`. There are always three results, even when none fit.
+- **How here:** `TOP_K = 4`. There are always four results, even when none fit.
 
 ### Retrieval
 - **Why:** the generative model knows nothing about your tasks.
@@ -237,11 +237,17 @@ out**, edit the question, click **Execute**, and read the response body below.
 
 | Question | What happened | Why |
 |---|---|---|
-| How many tasks are completed? | "1". The database has 2 | Only 3 records reach the model. Counting needs SQL |
-| What are we doing to avoid losing information? | "No information" | The backup task (4) ranked 4th, just outside the top 3; the restore task (5) was retrieved but the model did not connect it |
-| Is anyone looking into people being locked out? | Named task 2, then said it could not confirm | The small model took the wording too literally |
-| Which screens feel slow? | Monitors ranked above the dashboard task | Similarity is imperfect |
-| What is the capital of France? | Declined, but 3 tasks were still returned | No minimum score |
+| How many tasks are completed? | "1". The database has 2 | Only 4 records reach the model. Counting needs SQL |
+| Which screens feel slow? | Named only the search screen, although the dashboard task was retrieved | The model read the task too literally |
+| What are we doing to avoid losing information? | Reports the backups, but downplays the blocked restore test | The small model judges relevance narrowly |
+| What is the capital of France? | Declined, but 4 tasks were still returned | No minimum score |
+
+**A trade-off we made.** With `TOP_K = 3` and a stricter instruction, the backup
+task (ranked 4th) never reached the model, which answered "no information", and
+it would not confirm that anyone was looking into locked-out users. Using
+`TOP_K = 4` and asking it to report partly related records fixed both, but the
+"slow screens" answer stopped mentioning the dashboard. These settings were tuned
+on a handful of questions, so treat them as a starting point.
 
 Also:
 - **Stale embeddings:** editing `task_desc` does not update its vector. Run

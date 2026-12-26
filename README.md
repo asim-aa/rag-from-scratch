@@ -11,7 +11,7 @@ schema.sql + sampledata.sql ──> tasks.db <── vectorize_data.py ──> e
                                    │                                  ▲
 client ── POST /chat ──> server.py ┴── read records and vectors       │
                              │  embed the question ───────────────────┘
-                             │  rank by cosine similarity, take top 3
+                             │  rank by cosine similarity, take top 4
                              └─ records + question ──> Ollama ──> answer
 ```
 
