@@ -20,27 +20,56 @@ sound just as convincing as a right one. Reading a few replies is not enough.
 | Safety | Does it avoid unintended actions? |
 | Performance | How much time and computing does it use? |
 
+## The three core components
+
+Before looking at how evals work, understand these three terms.
+
+| Component | What it is | In exam terms |
+|---|---|---|
+| **Evaluation dataset** | A collection of test inputs and expected results | The questions and answer key |
+| **System under evaluation** | The AI application we are testing | The student taking the exam |
+| **Evaluator (grader)** | Decides whether the actual result meets the expectation | The teacher grading the exam |
+
+The expected correct information is often called **ground truth**.
+
 ## How
 
 ```mermaid
 flowchart TD
-    D["Evaluation dataset<br/>questions + expected results"] --> R
-    subgraph R["RAG application"]
-        direction LR
-        A["Retrieval"] --> B["Augmentation"] --> C["Generation"]
-    end
-    R --> O["Actual results"]
-    O --> E{"Evaluator:<br/>matches expectation?"}
-    D -. expected .-> E
-    E -->|yes| P["Pass"]
-    E -->|no| F["Fail"]
+    D["<b>Evaluation dataset</b><br/>Questions + expected results"]
+    R["<b>RAG application</b><br/>Retrieval → Augmentation → Generation"]
+    A["Actual result"]
+    E{"<b>Evaluator</b><br/>Meets expectation?"}
+    P["PASS"]
+    F["FAIL"]
+
+    D --> R --> A --> E
+    D -. Expected result .-> E
+    E -->|Yes| P
+    E -->|No| F
+
+    classDef data stroke:#3b63d6,stroke-width:2px
+    classDef app stroke:#8b3fd9,stroke-width:2px
+    classDef grader stroke:#c77c2e,stroke-width:2px
+    classDef pass stroke:#4a9e55,stroke-width:2px
+    classDef fail stroke:#c8403a,stroke-width:2px
+    class D data
+    class R app
+    class E grader
+    class P pass
+    class F fail
 ```
 
-1. Write test questions and what a good result looks like.
-2. Run each question through the application.
-3. Compare the actual result with the expectation.
-4. Count passes, then read the failures to find the cause.
-5. Change something and run the same questions again.
+The process is simple:
+
+1. Create questions and expected results.
+2. Run the questions through the AI application.
+3. Collect the actual results.
+4. Grade the results.
+5. Analyze failures and improve the application.
+6. Run the same evaluations again.
+
+This creates a continuous improvement cycle.
 
 ### Ways to grade
 
