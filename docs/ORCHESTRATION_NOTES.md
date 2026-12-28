@@ -46,8 +46,15 @@ answer = generate_answer(prompt)
 ### Sequential: a fixed order
 
 ```mermaid
-flowchart LR
-    I["input"] --> A["retrieve"] --> B["augment"] --> C["generate"] --> O["output"]
+flowchart TD
+    I["Input"] --> R["Step 1: Retrieval"] --> A["Step 2: Augmentation"] --> G["Step 3: Generation"] --> O["Output"]
+    class I,O io
+    class R,A,G work
+    classDef io stroke:#94a3b8,stroke-width:2px
+    classDef brain stroke:#8b3fd9,stroke-width:2px
+    classDef work stroke:#3b63d6,stroke-width:2px
+    classDef observe stroke:#c77c2e,stroke-width:2px
+    classDef done stroke:#4a9e55,stroke-width:2px
 ```
 
 Use it when each step needs the one before. Our RAG app works this way.
@@ -55,10 +62,19 @@ Use it when each step needs the one before. Our RAG app works this way.
 ### Conditional: choose a path
 
 ```mermaid
-flowchart LR
-    Q["question"] --> C{"needs<br/>task data?"}
-    C -->|yes| R["RAG"]
-    C -->|no| G["model only"]
+flowchart TD
+    U["User request"] --> C{"Needs database<br/>information?"}
+    C -->|Yes| R["RAG pipeline"]
+    C -->|No| D["Direct LLM response"]
+    class U io
+    class C brain
+    class R work
+    class D done
+    classDef io stroke:#94a3b8,stroke-width:2px
+    classDef brain stroke:#8b3fd9,stroke-width:2px
+    classDef work stroke:#3b63d6,stroke-width:2px
+    classDef observe stroke:#c77c2e,stroke-width:2px
+    classDef done stroke:#4a9e55,stroke-width:2px
 ```
 
 ```python
@@ -73,10 +89,21 @@ Choosing the path is called **routing**. In `labs/02_evals/eval_rag.py`,
 ### Agentic: the model chooses the steps
 
 ```mermaid
-flowchart LR
-    Q["question"] --> M{"model:<br/>what next?"}
-    M -->|use a tool| T["tool"] --> M
-    M -->|done| A["answer"]
+flowchart TD
+    G["User goal"] --> L["<b>LLM decides next step</b><br/>Select a tool or finish"]
+    L --> E["Execute selected tool"] --> O["Observe tool result"]
+    O -->|Repeat if needed| L
+    L -. When complete .-> F["Final response"]
+    class G io
+    class L brain
+    class E work
+    class O observe
+    class F done
+    classDef io stroke:#94a3b8,stroke-width:2px
+    classDef brain stroke:#8b3fd9,stroke-width:2px
+    classDef work stroke:#3b63d6,stroke-width:2px
+    classDef observe stroke:#c77c2e,stroke-width:2px
+    classDef done stroke:#4a9e55,stroke-width:2px
 ```
 
 The model picks tools and decides whether to continue, within limits the
@@ -104,15 +131,50 @@ checks the arguments and whether the call is allowed.
 
 ## Agents and orchestration
 
-An agent can orchestrate its own tools. An orchestration agent, often called a
-**supervisor**, can coordinate other agents, which each use their own tools.
+### Single-agent orchestration
+
+One agent coordinates several tools. It decides which to use, when, and whether
+more steps are needed.
 
 ```mermaid
 flowchart TD
-    S["Supervisor agent"] --> A["Research agent"]
-    S --> B["Database agent"]
-    A --> T1["search tool"]
-    B --> T2["SQL tool"]
+    U["User request"] --> A["<b>AI agent</b><br/>Decides and orchestrates"]
+    A --> C["Calculator"]
+    A --> S["SQL search"]
+    A --> W["Web search"]
+    class U io
+    class A brain
+    class C,S,W work
+    classDef io stroke:#94a3b8,stroke-width:2px
+    classDef brain stroke:#8b3fd9,stroke-width:2px
+    classDef work stroke:#3b63d6,stroke-width:2px
+    classDef observe stroke:#c77c2e,stroke-width:2px
+    classDef done stroke:#4a9e55,stroke-width:2px
+```
+
+### Multi-agent orchestration
+
+An orchestration agent, often called a **supervisor agent**, coordinates
+specialized agents. Each can orchestrate its own tools, so orchestration happens
+at several levels.
+
+```mermaid
+flowchart TD
+    U["User request"] --> S["<b>Supervisor agent</b><br/>Delegates and coordinates"]
+    S --> R["<b>Research agent</b><br/>Find information"]
+    S --> A["<b>Analysis agent</b><br/>Analyze data"]
+    S --> W["<b>Writing agent</b><br/>Prepare report"]
+    R --> T1["Search tools"]
+    A --> T2["Python / SQL"]
+    W --> T3["Writing tools"]
+    class U,T1,T2,T3 io
+    class S brain
+    class R,A,W work
+    classDef io stroke:#94a3b8,stroke-width:2px
+    classDef brain stroke:#8b3fd9,stroke-width:2px
+    classDef work stroke:#3b63d6,stroke-width:2px
+    classDef observe stroke:#c77c2e,stroke-width:2px
+    classDef done stroke:#4a9e55,stroke-width:2px
 ```
 
 > All agentic systems need orchestration, but not all orchestration needs agents.
