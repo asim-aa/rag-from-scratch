@@ -15,15 +15,16 @@ python labs/02_evals/eval_rag.py --runs 3    # consistency
 python labs/02_evals/eval_rag.py --top-k 8   # retrieve more records
 ```
 
-## Files
+## The file
 
-| File | Job |
+Everything is in `eval_rag.py`, in four sections:
+
+| Section | Contents |
 |---|---|
-| `eval_rag.py` | Runs the cases and prints the comparison |
-| `cases.py` | Questions and expectations. Add cases here |
-| `retrieval.py` | Builds `eval.db`; holds the SQL filters |
-| `grading.py` | Pass/fail rules |
-| `extra_tasks.sql` | 11 more tasks on top of the 10 sample tasks |
+| Test data | 11 extra tasks and the 30 cases. Add cases here |
+| Retrieval | Builds `eval.db`; holds the SQL filters |
+| Grading | Pass/fail rules |
+| Runner | Runs the cases and prints the comparison |
 
 The app and its `database/tasks.db` are not changed. `--top-k` applies to the
 meaning-based search; SQL filters return every matching row.
