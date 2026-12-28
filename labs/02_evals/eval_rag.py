@@ -1,10 +1,8 @@
-"""Grade the RAG app's retrieval and answers against the cases in cases.py."""
+"""Run every case with the app's search and with SQL filters, side by side."""
 
 import argparse
 import logging
 import os
-import re
-import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -12,74 +10,86 @@ from pathlib import Path
 os.environ["HF_HUB_OFFLINE"] = "1"  # Use the cached model; never download.
 os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 logging.disable(logging.WARNING)
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+
+import httpx
 
 import server
-from vectorize_data import vectorize_tasks
 from cases import CASES
+from grading import answer_passes, retrieval_passes
+from retrieval import build_eval_database, filtered_retrieve
+
+METHODS = {"app": server.retrieve_tasks, "filtered": filtered_retrieve}
+LABEL = {True: "pass", False: "FAIL", None: "--"}
 
 
-def build_eval_database():
-    """Make a fresh database of sample + extra tasks. The app's own is untouched."""
-    path = HERE / "eval.db"
-    path.unlink(missing_ok=True)
-    connection = sqlite3.connect(path)
-    for script in (ROOT / "database/schema.sql", ROOT / "database/sampledata.sql", HERE / "extra_tasks.sql"):
-        connection.executescript(script.read_text())
-    vectorize_tasks(connection)
-    connection.commit()
-    connection.close()
-    server.DATABASE_PATH = path
+def run_case(case, retrieve, top_k):
+    start = time.perf_counter()
+    tasks = retrieve(case["question"], top_k=top_k)
+    try:
+        answer = server.generate_answer(server.build_prompt(case["question"], tasks))
+        correct = answer_passes(case, answer)
+    except httpx.HTTPError as error:  # A slow or failed reply fails the case, not the run.
+        answer, correct = f"(no reply: {error})", False
+    return {
+        "category": case["category"], "question": case["question"], "answer": answer,
+        "found": retrieval_passes(case, tasks), "correct": correct,
+        "seconds": time.perf_counter() - start,
+    }
 
 
-def mentions(answer, item):
-    """Whole-word match, so 'Tom' does not match 'customer'. A tuple means any."""
-    options = item if isinstance(item, tuple) else (item,)
-    return any(
-        re.search(rf"(?<!\w){re.escape(o)}(?!\w)" if o[-1].isalnum() else re.escape(o), answer, re.I)
-        for o in options
-    )
+def score(results, key):
+    graded = [r[key] for r in results if r[key] is not None]
+    return f"{sum(graded)}/{len(graded)}" if graded else "--"
 
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--top-k", type=int, default=server.TOP_K)
-parser.add_argument("--runs", type=int, default=1)
-args = parser.parse_args()
-build_eval_database()
+def report(results):
+    print(f"\n{'':<15}{'RETRIEVAL':<20}ANSWERS")
+    print(f"{'CATEGORY':<15}" + f"{'app':<8}{'filtered':<12}" * 2)
+    categories = list(dict.fromkeys(case["category"] for case in CASES))
+    for category in categories + ["TOTAL"]:
+        row = f"{category:<15}"
+        for key in ("found", "correct"):
+            for method, width in (("app", 8), ("filtered", 12)):
+                picked = [r for r in results[method] if category in ("TOTAL", r["category"])]
+                row += f"{score(picked, key):<{width}}"
+        print(row)
+    for method, rows in results.items():
+        print(f"Average seconds per case, {method}: {sum(r['seconds'] for r in rows) / len(rows):.1f}")
 
-totals, previous, changed, seconds = {}, {}, set(), []
-for run in range(1, args.runs + 1):
-    print(f"\n=== run {run}, top_k={args.top_k} ===")
-    for case in CASES:
-        question = case["question"]
-        start = time.perf_counter()
-        tasks = server.retrieve_tasks(question, top_k=args.top_k)
-        answer = server.generate_answer(server.build_prompt(question, tasks))
-        seconds.append(time.perf_counter() - start)
 
-        found = case["ids"] <= {task["id"] for task in tasks} if case["ids"] else None
-        correct = all(mentions(answer, i) for i in case["need"]) and not any(mentions(answer, i) for i in case["ban"])
-        score = totals.setdefault(case["category"], [0, 0, 0, 0])  # found, of, correct, of
-        if found is not None:
-            score[0] += found
-            score[1] += 1
-        score[2] += correct
-        score[3] += 1
-        if previous.setdefault(question, answer) != answer:
-            changed.add(question)
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--top-k", type=int, default=server.TOP_K)
+    parser.add_argument("--runs", type=int, default=1)
+    args = parser.parse_args()
+    build_eval_database()
 
-        label = {True: "PASS", False: "FAIL", None: " -- "}[found]
-        print(f"retrieval {label} | answer {'PASS' if correct else 'FAIL'} | {question}")
-        if not correct and run == 1:
-            print("    got:", " ".join(answer.split())[:300])
+    results = {method: [] for method in METHODS}
+    for run in range(1, args.runs + 1):
+        print(f"\n=== run {run}, top_k={args.top_k} ===  (retrieval/answer)")
+        print(f"{'app':<11}{'filtered':<11}question")
+        for case in CASES:
+            cells = ""
+            for method, retrieve in METHODS.items():
+                result = run_case(case, retrieve, args.top_k)
+                results[method].append(result)
+                cell = f"{LABEL[result['found']]}/{LABEL[result['correct']]}"
+                cells += f"{cell:<11}"
+            print(cells + case["question"], flush=True)
 
-print(f"\n{'CATEGORY':<15}{'RETRIEVAL':<12}ANSWERS")
-for category, (found, of_found, correct, of_correct) in totals.items():
-    print(f"{category:<15}{f'{found}/{of_found}':<12}{correct}/{of_correct}")
-found, of_found, correct, of_correct = map(sum, zip(*totals.values()))
-print(f"{'TOTAL':<15}{f'{found}/{of_found}':<12}{correct}/{of_correct}")
-print(f"\nAverage time per case: {sum(seconds) / len(seconds):.1f}s")
-if args.runs > 1:
-    print(f"Questions whose answer text changed between runs: {len(changed)}")
+    report(results)
+    failures = [r for r in results["filtered"][: len(CASES)] if not r["correct"]]
+    print("\nAnswers still failing with filters:")
+    for r in failures:
+        print(f"- {r['question']}\n    got: {' '.join(r['answer'].split())[:250]}")
+    if args.runs > 1:
+        for method, rows in results.items():
+            seen = {}
+            for r in rows:
+                seen.setdefault(r["question"], set()).add(r["correct"])
+            print(f"Cases that flipped between runs, {method}: {sum(len(s) > 1 for s in seen.values())}")
+
+
+if __name__ == "__main__":
+    main()

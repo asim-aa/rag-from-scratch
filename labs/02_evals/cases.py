@@ -43,5 +43,12 @@ CASES = [
     # Filters that meaning-based search is not built for
     case("filter", "What is Mei Chen working on?", [9, 19], ["search", "tax"]),
     case("filter", "Which tasks are blocked?", [5, 11, 19], ["restore", "SSL", "tax"]),
-    case("filter", "Which task is due first?", [16], ["mailing"]),
+    case("filter", "Which task has the earliest due date?", [16], ["mailing"]),
+    # Other wordings, to see how far the filters stretch
+    case("filter", "Which task has the latest due date?", [13], ["Spanish"]),
+    case("filter", "What has Elena got on her plate?", [3, 13], ["two-factor", "Spanish"]),
+    case("filter", "Which of Hannah's tasks are blocked?", [5], [("restore", "id 5", "id: 5")]),
+    case("filter", "List the completed tasks.", [4, 9, 15, 16],
+         [("backup", "backups"), "search", "API", "mailing"]),
+    case("filter", "Is anything stuck?", [5, 11, 19], ["restore", "SSL", "tax"]),
 ]
