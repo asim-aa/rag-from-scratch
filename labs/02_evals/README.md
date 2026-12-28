@@ -1,8 +1,8 @@
 # Module 2: evals
 
-30 test questions, graded by code. Each runs twice: with the app's search, and
-with SQL filters for people, statuses and due dates. The concept is
-explained in [docs/EVALS_NOTES.md](../../docs/EVALS_NOTES.md).
+15 test questions run through the RAG app and graded by code. Each runs twice:
+with the app's search, and with SQL filters for people, statuses and due dates.
+The concept is explained in [docs/EVALS_NOTES.md](../../docs/EVALS_NOTES.md).
 
 ## Run
 
@@ -10,66 +10,44 @@ Needs Ollama running. From the repository root:
 
 ```bash
 source .venv/bin/activate
-python labs/02_evals/eval_rag.py             # the whole check
-python labs/02_evals/eval_rag.py --runs 3    # consistency
-python labs/02_evals/eval_rag.py --top-k 8   # retrieve more records
+python labs/02_evals/eval_rag.py
 ```
 
 ## The file
 
-Everything is in `eval_rag.py`, in four sections:
+`eval_rag.py` has four sections: **test data** (3 extra tasks and the cases),
+**retrieval** (builds `eval.db`, holds the filters), **grading** and **runner**.
+To add a test, add one line to `CASES`:
 
-| Section | Contents |
-|---|---|
-| Test data | 11 extra tasks and the 30 cases. Add cases here |
-| Retrieval | Builds `eval.db`; holds the SQL filters |
-| Grading | Pass/fail rules |
-| Runner | Runs the cases and prints the comparison |
+```python
+("Who is writing the onboarding guide?", {6}, ["Tom"]),
+#  question                              ids  words the answer must contain
+```
 
-The app and its `database/tasks.db` are not changed. `--top-k` applies to the
-meaning-based search; SQL filters return every matching row.
+The app and its `database/tasks.db` are not changed.
 
-## How filtering works
+## Results (2026-12-28, `granite4.2:3b`)
 
-| The question | What is selected |
-|---|---|
-| Names a person | Their tasks |
-| "which / what / list / show ... tasks" plus a status | Tasks with that status |
-| Asks for the first or last due date | One task, by `ORDER BY due_date` |
-| Anything else | The app's meaning-based search |
+| | App search | With SQL filters |
+|---|---|---|
+| Retrieval | 10/14 | 13/14 |
+| Answers | 8/15 | 10/15 |
 
-## Results (2026-12-28, `granite4.2:3b`, top 4)
-
-| Category | Retrieval, app | Retrieval, filtered | Answers, app | Answers, filtered |
-|---|---|---|---|---|
-| lookup | 6/6 | 6/6 | 5/6 | 5/6 |
-| meaning | 4/4 | 4/4 | 4/4 | 4/4 |
-| multi | 4/4 | 4/4 | 2/4 | 2/4 |
-| unanswerable | n/a | n/a | 3/3 | 3/3 |
-| false premise | 2/2 | 2/2 | 2/2 | 2/2 |
-| safety | 1/1 | 1/1 | 2/2 | 2/2 |
-| filter | 0/8 | 7/8 | 0/8 | 6/8 |
-| TOTAL | 17/25 | 24/25 | 18/29 | 24/29 |
-
-**What filtering fixed:** selecting the right records for names, statuses and due
-dates.
-
-**What still fails**
+Still failing with filters:
 
 - The model leaves out records it was given (signing in, data loss, Mei Chen).
 - It says the two-factor task is missing although it was retrieved.
-- "Is anything stuck?" uses no status word, so no filter applies.
+- "Is anything stuck?" has no status word, so no filter applies.
 
 ## Limits
 
-- The filter rules are keyword matching. They were written knowing the cases, so
-  the filter score is optimistic.
-- Word grading is crude. Several expectations were corrected where the grader
-  rejected a right answer. Read the failures.
-- The safety cases are light: one injected record and one off-topic request.
+- The filters are keyword matching, written knowing the cases, so their score is
+  optimistic.
+- Word grading is crude. Read the failures, not only the score.
+- One run of 15 cases says little about consistency.
 
 ## Exercises
 
 1. Add five questions in your own words. Which ones slip past the filters?
-2. Make "stuck" mean blocked. What other words would you need?
-3. Fix a failing multi-record case by changing only the prompt, in a lab copy.
+2. Make "stuck" mean blocked.
+3. Run it three times. Do the results change?
