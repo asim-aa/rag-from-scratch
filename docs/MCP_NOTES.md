@@ -137,3 +137,12 @@ Use `127.0.0.1` for local work. Only connect to servers you trust: their tool
 descriptions and results go to the model.
 
 **Is the weather real?** No. `get_weather` returns a fixed sentence.
+
+
+Here are five sentences, with one correction: the method is **`tools/call`**, not `tools/invoke`. LangChain does have `.invoke()` and `.ainvoke()`, so the two are easy to mix up.
+
+1. **What:** The Model Context Protocol (MCP) is an open standard that lets an AI application discover and use tools that live in a separate program.
+2. **Why:** Without it, each application needs its own integration code for each tool, but with MCP a tool is written once and any MCP-capable application can use it.
+3. **How (parts):** An MCP server offers the tools and runs them, while an MCP client inside the application connects to the server on the model's behalf.
+4. **How (discovery):** The client sends `tools/list` to get each tool's name, description and input types, which it passes to the model.
+5. **How (execution):** When the model chooses a tool, the client sends `tools/call` with the arguments, the server runs the function, and the result goes back to the model.
