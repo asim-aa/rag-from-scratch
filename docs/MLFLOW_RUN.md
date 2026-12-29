@@ -7,14 +7,41 @@ flowchart LR
     T1["1. MLflow"] --> T2["2. RAG server"] --> T3["3. MCP server"] --> T4["4. Send requests"] --> D["5. Read traces"]
 ```
 
-## Before you start
+## First-time setup
 
-- `OPENAI_API_KEY` is in `src/.env`.
-- Packages are installed: `pip install -r requirements.txt`.
-- Each terminal starts in the project folder:
+Needs Git, Python 3.12, `sqlite3` and your own OpenAI API key. These steps were
+tested on macOS.
 
 ```bash
-cd /Users/asim/Desktop/rag-from-scratch
+git clone https://github.com/asim-aa/rag-from-scratch.git
+cd rag-from-scratch
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Create a file `src/.env` containing your key. Git ignores it.
+
+```
+OPENAI_API_KEY=your-key
+```
+
+Then build the database, which Git does not include:
+
+```bash
+sqlite3 -bail database/tasks.db < database/schema.sql
+sqlite3 -bail database/tasks.db < database/sampledata.sql
+PYTHONPATH=src python src/database/vectorize_data.py
+```
+
+It should print `Vectorized 10 tasks in tasks.db`. You only do this once.
+
+## Every time
+
+Each terminal starts in the project folder with the environment active:
+
+```bash
+cd rag-from-scratch      # use the path where you cloned it
 source .venv/bin/activate
 ```
 
@@ -100,6 +127,8 @@ between MLflow versions.
 | `address already in use` | It is already running; use it or stop it with `Ctrl+C` |
 | `All connection attempts failed` from the MCP client | Start terminal 3 |
 | `No module named 'utils'` | Use the `PYTHONPATH=src` command for the RAG server |
+| `503 Database unavailable` | Build the database, as in first-time setup |
+| `Missing credentials` | Create `src/.env` with your key |
 | No new traces | Restart the app after changing its code |
 
 Stop a server with `Ctrl+C`.

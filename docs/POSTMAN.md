@@ -15,7 +15,7 @@ Menu names may differ slightly between Postman versions.
 Put your OpenAI key in `src/.env`, then open a terminal:
 
 ```bash
-cd /Users/asim/Desktop/rag-from-scratch
+cd rag-from-scratch      # use the path where you cloned it
 source .venv/bin/activate
 ```
 
