@@ -5,9 +5,9 @@ import sqlite3
 from pathlib import Path
 import uvicorn
 
-import httpx
 import numpy as np
 from fastapi import FastAPI, HTTPException
+from openai import OpenAIError
 from pydantic import BaseModel, ConfigDict, Field
 
 from utils.llm import embed
@@ -104,13 +104,15 @@ def user_chat(request: ChatRequest) -> dict:
         raise HTTPException(503, f"Database unavailable: {error}")
     except (ValueError, TypeError) as error:
         raise HTTPException(503, f"Invalid embeddings ({error}). Run src/database/vectorize_data.py.")
+    except OpenAIError as error:
+        raise HTTPException(503, f"OpenAI embedding failed: {type(error).__name__}")
 
     system_prompt = INSTRUCTIONS + "\n\n" + build_prompt(request.question, tasks)
 
     try:
         answer = chat(system_prompt, request.question)
-    except httpx.HTTPError as error:
-        raise HTTPException(503, f"Ollama unavailable or failed: {error}")
+    except OpenAIError as error:
+        raise HTTPException(503, f"OpenAI chat failed: {type(error).__name__}")
 
     return {"answer": answer, "retrieved_tasks": tasks}
 

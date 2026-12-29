@@ -59,7 +59,7 @@ The two Python programs never call each other. They share the database and
 - **What:** a request has a method, path, headers and body. A response has a
   status code, headers and body.
 - **How here:** `200` success, `422` invalid request, `405` wrong method, `503`
-  the database or stored embeddings are unusable, `500` an OpenAI call failed.
+  the database or stored embeddings are unusable, or an OpenAI call failed.
 
 ### API endpoints
 - **Why:** each operation needs its own address.
@@ -183,7 +183,7 @@ similarity = 4 / (√5 × √5) = 4 / 5 = 0.8
 |---|---|
 | 1 | Module docstring |
 | 3–6 | JSON, SQLite, file paths, Uvicorn |
-| 8–11 | HTTPX (errors), NumPy (maths), FastAPI, Pydantic |
+| 8–11 | NumPy (maths), FastAPI, OpenAI (errors), Pydantic |
 | 13–14 | Import `embed` and `chat`; this sets up the OpenAI clients |
 | 16 | Database path, two folders above this file |
 | 18 | How many tasks to retrieve |
@@ -199,13 +199,13 @@ similarity = 4 / (√5 × √5) = 4 / 5 = 0.8
 | 84–85 | Sort highest first, keep the top `k` |
 | 88–95 | `build_prompt`: records without their scores, then the question |
 | 98–99 | Register `POST /chat`; a plain `def` runs in a worker thread |
-| 101–106 | Retrieve; turn database or embedding errors into `503` |
-| 108–113 | Join instructions and records, call the model |
-| 115 | Return the answer and the evidence; FastAPI makes it JSON |
-| 118–119 | Start Uvicorn on port 9010 when run as a module |
+| 101–108 | Retrieve; turn database, stored-embedding or OpenAI errors into `503` |
+| 110–115 | Join instructions and records, call the model; OpenAI errors become `503` |
+| 117 | Return the answer and the evidence; FastAPI makes it JSON |
+| 120–121 | Start Uvicorn on port 9010 when run as a module |
 
-The model names and calls are in `src/utils/llm.py`. The endpoint only catches
-HTTPX errors, so a failed OpenAI call returns `500` rather than `503`.
+The model names and calls are in `src/utils/llm.py`. A failed OpenAI call returns
+`503` with the error's type, such as `AuthenticationError`, and not its full text.
 
 ## Run and test it
 
