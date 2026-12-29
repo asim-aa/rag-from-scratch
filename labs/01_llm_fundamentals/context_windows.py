@@ -4,17 +4,17 @@ import logging
 import os
 import readline  # noqa: F401  (lets input() accept lines over 1024 characters on macOS)
 import sys
-from pathlib import Path
 
 os.environ["HF_HUB_OFFLINE"] = "1"  # Use the cached model; never download.
 os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 logging.disable(logging.WARNING)
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import httpx
 import numpy as np
+from sentence_transformers import SentenceTransformer
 
-from utils.llm import embed, model
+model = SentenceTransformer("all-MiniLM-L6-v2")
+embed = model.encode
 
 OLLAMA = "http://localhost:11434/api"
 NAME = "granite4.2:3b"

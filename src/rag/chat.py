@@ -3,15 +3,17 @@
 import json
 import sqlite3
 from pathlib import Path
+import uvicorn
 
 import httpx
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from utils.llm import embed, generate
+from utils.llm import embed
+from utils.llm import chat
 
-DATABASE_PATH = Path(__file__).resolve().parents[2] / "database" / "tasks.db"
+DATABASE_PATH = Path(__file__).resolve().parent.parent.parent / "database" / "tasks.db"
 
 TOP_K = 4
 
@@ -93,28 +95,25 @@ def build_prompt(question: str, tasks: list[dict]) -> str:
     return f"Task records:\n{records}\n\nQuestion: {question}"
 
 
-def generate_answer(prompt: str) -> str:
-    """Answer the prompt under this app's instructions."""
-    return generate(prompt, system=INSTRUCTIONS)
-
-
-# A plain `def` endpoint runs in a worker thread, so slow model calls
-# do not block the server.
 @app.post("/chat")
-def chat(request: ChatRequest) -> dict:
+def user_chat(request: ChatRequest) -> dict:
     """Run the RAG pipeline: retrieve, augment, generate."""
     try:
         tasks = retrieve_tasks(request.question)
     except sqlite3.Error as error:
         raise HTTPException(503, f"Database unavailable: {error}")
     except (ValueError, TypeError) as error:
-        raise HTTPException(503, f"Invalid embeddings ({error}). Run src/database/vectorize_data.py.")
+        raise HTTPException(503, f"Invalid embeddings ({error}). Run src/vectorize_data.py.")
 
-    prompt = build_prompt(request.question, tasks)
+    system_prompt = build_prompt(request.question, tasks)
 
     try:
-        answer = generate_answer(prompt)
+        answer = chat(system_prompt, request.question)
     except httpx.HTTPError as error:
         raise HTTPException(503, f"Ollama unavailable or failed: {error}")
 
     return {"answer": answer, "retrieved_tasks": tasks}
+
+
+if __name__ == "__main__":
+    uvicorn.run("rag.chat:app", port=9010)

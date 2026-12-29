@@ -2,16 +2,14 @@
 
 import logging
 import os
-import sys
-from pathlib import Path
 
 os.environ["HF_HUB_OFFLINE"] = "1"  # Use the cached model; never download.
 os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 logging.disable(logging.WARNING)  # Hide library notices to keep output clean.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from utils.llm import model
+from sentence_transformers import SentenceTransformer
 
+model = SentenceTransformer("all-MiniLM-L6-v2")
 DEMO = "Hello, world! Zyxqorp deployed v2.5.1 on 12/26/2026 🚀"
 
 text = input("Sentence (Enter for demo): ").strip() or DEMO

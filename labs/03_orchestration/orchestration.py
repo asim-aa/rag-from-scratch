@@ -12,9 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import httpx
 
-from rag.chat import build_prompt, generate_answer, retrieve_tasks
-from utils.llm import OLLAMA_MODEL
+from rag.chat import build_prompt, retrieve_tasks
+from utils.llm import chat as answer_with
 
+OLLAMA_MODEL = "granite4.2:3b"  # Routes and picks tools.
 STATUSES = ("pending", "in_progress", "blocked", "completed")
 
 
@@ -26,7 +27,7 @@ def chat(messages, tools=None):
 
 def sequential(question):
     """Code decides: always the same three steps."""
-    return generate_answer(build_prompt(question, retrieve_tasks(question)))
+    return answer_with(build_prompt(question, retrieve_tasks(question)), question)
 
 
 def conditional(question):

@@ -12,7 +12,7 @@ schema.sql + sampledata.sql ──> tasks.db <── vectorize_data.py ──> u
 client ── POST /chat ──> rag/chat.py ── read records and vectors      │
                              │  embed the question ───────────────────┤
                              │  rank by cosine similarity, take top 4 │
-                             └─ records + question ──> generate ──────┘ ──> Ollama
+                             └─ records + question ──> generate ──────┘ ──> OpenAI
 ```
 
 ## Current scope and status
@@ -21,10 +21,11 @@ client ── POST /chat ──> rag/chat.py ── read records and vectors    
 sample records.
 
 **Phase 2 (embeddings and vectorization): complete.** Each task description is
-embedded locally with `all-MiniLM-L6-v2` and stored as JSON.
+embedded with OpenAI `text-embedding-3-small` and stored as JSON.
 
 **Phase 3 (RAG API): complete.** `POST /chat` retrieves relevant tasks and
-generates an answer with `granite4.2:3b` through Ollama. There is no frontend,
+generates an answer with OpenAI `gpt-4.1-mini`. The notes in `docs/PHASE_*.md`
+describe the earlier local-model version. There is no frontend,
 authentication or conversation memory. See the limitations in
 [docs/PHASE_03.md](docs/PHASE_03.md#limitations-seen-in-testing).
 
@@ -63,7 +64,7 @@ rag-from-scratch/
 |---|---|
 | `database/schema.sql` | Defines the `tasks` table and its constraints |
 | `database/sampledata.sql` | Inserts 10 fictional tasks |
-| `src/utils/llm.py` | Model calls: embeddings and Ollama generation |
+| `src/utils/llm.py` | Model calls: OpenAI embeddings and chat |
 | `src/database/vectorize_data.py` | Adds the vector column if needed and fills it |
 | `src/rag/chat.py` | REST API: retrieval, prompt and generation |
 | `src/agent/my_agent.py` | LangChain tool-calling agent |
@@ -86,12 +87,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Generation needs [Ollama](https://ollama.com) running, with the model:
+The app uses OpenAI for embeddings (`text-embedding-3-small`) and answers
+(`gpt-4.1-mini`). Put your key in `src/.env`, which Git ignores:
 
 ```bash
-ollama list                  # is granite4.2:3b there?
-ollama pull granite4.2:3b    # if not (2.2 GB)
+OPENAI_API_KEY=your-key
 ```
+
+Task text and questions are sent to OpenAI. The labs also use
+[Ollama](https://ollama.com) with `granite4.2:3b`.
 
 ## Initialize the database
 
@@ -99,23 +103,23 @@ ollama pull granite4.2:3b    # if not (2.2 GB)
 rm -f database/tasks.db    # start fresh (deletes any local changes to the data)
 sqlite3 -bail database/tasks.db < database/schema.sql
 sqlite3 -bail database/tasks.db < database/sampledata.sql
-python src/database/vectorize_data.py
+PYTHONPATH=src python src/database/vectorize_data.py
 ```
 
-To upgrade an existing Phase 1 database, run only the last command. The first run
-downloads the model (about 90 MB).
+To upgrade or re-embed an existing database, run only the last command.
 
 ## Run the server
 
 ```bash
 source .venv/bin/activate
-uvicorn rag.chat:app --app-dir src --port 8001
+cd src
+python -m rag.chat        # port 9010
 ```
 
-Then open <http://localhost:8001/docs>, or in another terminal:
+Then open <http://localhost:9010/docs>, or in another terminal:
 
 ```bash
-curl -s -X POST http://localhost:8001/chat \
+curl -s -X POST http://localhost:9010/chat \
   -H 'Content-Type: application/json' \
   -d '{"question": "Which tasks involve authentication?"}' | python3 -m json.tool
 ```

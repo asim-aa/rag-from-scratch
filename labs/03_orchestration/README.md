@@ -14,7 +14,9 @@ python labs/03_orchestration/orchestration.py                       # demo
 python labs/03_orchestration/orchestration.py "Who has blocked work?"  # your question, all three
 ```
 
-No API key is needed, and the app and database are not changed.
+The router and tool loop use Ollama. `sequential` and the search use the app's
+OpenAI models, so `OPENAI_API_KEY` must be in `src/.env`. The app and database are
+not changed.
 
 ## Try this comparison
 

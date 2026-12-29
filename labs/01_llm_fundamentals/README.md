@@ -1,7 +1,7 @@
 # Module 1: LLM fundamentals
 
-Three small experiments. They only read the RAG application's embedding module;
-they do not change it or the database.
+Three small experiments with the local embedding model. They do not use or change
+the RAG application or its database.
 
 Run everything from the repository root, after:
 
@@ -29,7 +29,7 @@ python labs/01_llm_fundamentals/tokens.py
 
 **Code walkthrough**
 
-1. `from utils.llm import model` loads the model the RAG app uses.
+1. `SentenceTransformer("all-MiniLM-L6-v2")` loads the local model.
 2. `model.tokenizer(text, return_special_tokens_mask=True)` returns the IDs and a
    mask marking the tokens the tokenizer added itself.
 3. `convert_ids_to_tokens` turns IDs back into readable pieces.
@@ -117,7 +117,7 @@ whatever default Ollama uses.
 produces 384.
 
 **Why:** It lets a program find related text that shares no words, which is how
-the RAG app retrieves tasks.
+RAG retrieval works.
 
 **How:** `embeddings.py` embeds three sentences and compares each pair with cosine
 similarity (the angle between the vectors). The login and authentication sentences
@@ -134,7 +134,7 @@ You can also edit the `SENTENCES` list in the script.
 
 **Code walkthrough**
 
-1. `embed()` is imported from `src/utils/llm.py`, the same function the app uses.
+1. `embed` is the local model's `encode` method.
 2. Each vector's length and first five values are printed. A single value has no
    readable meaning by itself.
 3. `combinations` produces every pair, and `a @ b / (norm(a) * norm(b))` scores it.

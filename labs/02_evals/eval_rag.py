@@ -14,8 +14,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-import httpx
-
 from rag import chat as rag
 from database.vectorize_data import vectorize_tasks
 
@@ -116,8 +114,8 @@ def grade(question, ids, words, search):
     tasks = search(question)
     found = ids <= {task["id"] for task in tasks}
     try:
-        answer = rag.generate_answer(rag.build_prompt(question, tasks))
-    except httpx.HTTPError as error:  # A slow reply fails the case, not the run.
+        answer = rag.chat(rag.build_prompt(question, tasks), question)
+    except Exception as error:  # A failed reply fails the case, not the run.
         return found, False, f"(no reply: {error})"
     return found, all(mentions(answer, word) for word in words), answer
 

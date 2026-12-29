@@ -4,16 +4,15 @@ import logging
 import os
 import sys
 from itertools import combinations
-from pathlib import Path
 
 os.environ["HF_HUB_OFFLINE"] = "1"  # Use the cached model; never download.
 os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 logging.disable(logging.WARNING)
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import numpy as np
+from sentence_transformers import SentenceTransformer
 
-from utils.llm import embed
+embed = SentenceTransformer("all-MiniLM-L6-v2").encode
 
 # Edit these, or pass your own sentences as command-line arguments.
 SENTENCES = sys.argv[1:] or [

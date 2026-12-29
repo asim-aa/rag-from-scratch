@@ -6,7 +6,8 @@ The concept is explained in [docs/EVALS_NOTES.md](../../docs/EVALS_NOTES.md).
 
 ## Run
 
-Needs Ollama running. From the repository root:
+Needs `OPENAI_API_KEY` in `src/.env`; it evaluates the app, which uses OpenAI.
+From the repository root:
 
 ```bash
 source .venv/bin/activate
@@ -26,7 +27,7 @@ To add a test, add one line to `CASES`:
 
 The app and its `database/tasks.db` are not changed.
 
-## Results (2026-12-28, `granite4.2:3b`)
+## Earlier results (2026-12-28, local `granite4.2:3b` version)
 
 | | App search | With SQL filters |
 |---|---|---|
