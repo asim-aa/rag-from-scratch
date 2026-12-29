@@ -5,7 +5,9 @@
 
 Think of it as a lab notebook for your experiments.
 
-**Status:** not installed or built in this project yet. This is the plan.
+**Status:** tracing is on for the RAG app, the agent, the MCP client and server,
+and the evals also log their scores (`src/utils/mlflow_utils.py`). The top-k
+experiment and `labs/04_mlflow/` are still a plan.
 
 ## What
 
@@ -125,22 +127,27 @@ labs/04_mlflow/
 └── README.md
 ```
 
-## Setup
+## Run it
+
+Start the server first, from the project folder, and leave it running:
 
 ```bash
 source .venv/bin/activate
-pip install mlflow && pip check
-mlflow ui --port 5001        # then open http://localhost:5001
+mlflow server --host 127.0.0.1 --port 5000
 ```
 
-Use port 5001: on macOS, AirPlay usually holds port 5000. A dry run showed MLflow
-3.19.0 resolves with our requirements.
+Then run any app and open <http://127.0.0.1:5000>. Use `127.0.0.1`, not
+`localhost`: on macOS, AirPlay answers on `localhost:5000`.
+
+Each app has its own experiment: `RAG`, `My Agent`, `MCP`, `MCP Server` and
+`RAG Evaluations`. If the server is not running, the apps print a note and work
+without tracing.
 
 ## Before you build it
 
 - Traces hold prompts and task records. Keep the data on your computer.
 - Never log API keys.
-- Add `mlruns/` and `mlartifacts/` to `.gitignore` so results are not committed.
+- `.gitignore` keeps MLflow's data out of Git.
 - Runs that call OpenAI cost money.
 
 ## Not needed yet

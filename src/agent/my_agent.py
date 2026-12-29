@@ -1,17 +1,17 @@
-import mlflow
+import sys
+from pathlib import Path
+
 from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
-from mlflow.langchain import autolog
 
 load_dotenv(override=True)
 
-# Send a trace of every run to the local MLflow server.
-# Use 127.0.0.1, not localhost: on macOS, AirPlay answers on localhost:5000.
-mlflow.set_tracking_uri("http://127.0.0.1:5000")
-mlflow.set_experiment("My Agent")
-autolog()  # Trace LangChain calls.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/
+from utils.mlflow_utils import setup_mlflow
+
+setup_mlflow("My Agent")
 
 
 # 1. Define your tools

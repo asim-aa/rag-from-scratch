@@ -1,4 +1,7 @@
 import asyncio
+import sys
+from pathlib import Path
+
 from dotenv import load_dotenv
 
 from langchain.agents import create_agent
@@ -6,6 +9,11 @@ from langchain_openai import ChatOpenAI
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
 load_dotenv(override=True)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/
+from utils.mlflow_utils import setup_mlflow
+
+setup_mlflow("MCP")
 
 
 async def main():

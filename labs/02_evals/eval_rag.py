@@ -17,6 +17,9 @@ sys.path.insert(0, str(ROOT / "src"))
 from rag import chat as rag
 from database.vectorize_data import vectorize_tasks
 
+from utils.mlflow_utils import setup_mlflow, log_experiment
+
+setup_mlflow("RAG Evaluations")
 DATABASE = HERE / "eval.db"
 
 
@@ -145,6 +148,11 @@ def main():
     for i, name in enumerate(("app", "filtered")):
         print(f"\n{name}: retrieval {found[i]}/{with_ids}, answers {correct[i]}/{len(CASES)}", end="")
     print("\n\nStill failing with filters:", *failures, sep="\n")
+    log_experiment(
+        run_name="Baseline",
+        params={"top_k": rag.TOP_K},
+        metrics={"accuracy": correct[0] / len(CASES), "filtered_accuracy": correct[1] / len(CASES)},
+    )
 
 
 if __name__ == "__main__":

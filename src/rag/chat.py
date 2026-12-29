@@ -12,6 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from utils.llm import embed
 from utils.llm import chat
+from utils.mlflow_utils import setup_mlflow, trace
+
+setup_mlflow("RAG")
 
 DATABASE_PATH = Path(__file__).resolve().parent.parent.parent / "database" / "tasks.db"
 
@@ -55,6 +58,7 @@ def cosine_similarity(first: list[float], second: list[float]) -> float:
     return float(np.dot(a, b) / norm_product)
 
 
+@trace
 def retrieve_tasks(question: str, top_k: int = TOP_K) -> list[dict]:
     """Return the `top_k` tasks most similar to the question, best first."""
     question_vector = embed(question)
@@ -85,6 +89,7 @@ def retrieve_tasks(question: str, top_k: int = TOP_K) -> list[dict]:
     return scored_tasks[:top_k]
 
 
+@trace
 def build_prompt(question: str, tasks: list[dict]) -> str:
     """Combine the retrieved records and the question into one prompt."""
     # The score is left out so the model does not read it as confidence.
@@ -96,6 +101,7 @@ def build_prompt(question: str, tasks: list[dict]) -> str:
 
 
 @app.post("/chat")
+@trace
 def user_chat(request: ChatRequest) -> dict:
     """Run the RAG pipeline: retrieve, augment, generate."""
     try:
