@@ -7,6 +7,19 @@ flowchart LR
     T1["1. MLflow"] --> T2["2. RAG server"] --> T3["3. MCP server"] --> T4["4. Send requests"] --> D["5. Read traces"]
 ```
 
+## Already running the project, just adding MLflow?
+
+Your database and `src/.env` stay as they are. In the project folder:
+
+```bash
+git pull                          # gets the MLflow code
+source .venv/bin/activate
+pip install -r requirements.txt   # installs mlflow
+```
+
+If `git pull` reports a conflict or refuses because you changed files, stop and
+sort that out first. Then restart any running apps and go to **Every time** below.
+
 ## First-time setup
 
 Needs Git, Python 3.12, `sqlite3` and your own OpenAI API key. These steps were
