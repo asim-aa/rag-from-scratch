@@ -19,7 +19,10 @@ from database.vectorize_data import vectorize_tasks
 
 from utils.mlflow_utils import setup_mlflow, log_experiment
 
+# MLflow: file this script's traces and scores under "RAG Evaluations".
+# It must come after importing rag.chat, which selects the "RAG" experiment.
 setup_mlflow("RAG Evaluations")
+
 DATABASE = HERE / "eval.db"
 
 
@@ -148,6 +151,7 @@ def main():
     for i, name in enumerate(("app", "filtered")):
         print(f"\n{name}: retrieval {found[i]}/{with_ids}, answers {correct[i]}/{len(CASES)}", end="")
     print("\n\nStill failing with filters:", *failures, sep="\n")
+    # MLflow: save this run's scores so later runs can be compared with it.
     log_experiment(
         run_name="Baseline",
         params={"top_k": rag.TOP_K},

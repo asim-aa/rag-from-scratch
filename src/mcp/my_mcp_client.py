@@ -13,6 +13,7 @@ load_dotenv(override=True)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/
 from utils.mlflow_utils import setup_mlflow
 
+# MLflow: trace the agent side, including its calls to MCP tools.
 setup_mlflow("MCP")
 
 

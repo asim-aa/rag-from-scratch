@@ -184,25 +184,26 @@ similarity = 4 / (√5 × √5) = 4 / 5 = 0.8
 | 1 | Module docstring |
 | 3–6 | JSON, SQLite, file paths, Uvicorn |
 | 8–11 | NumPy (maths), FastAPI, OpenAI (errors), Pydantic |
-| 13–14 | Import `embed` and `chat`; this sets up the OpenAI clients |
-| 16 | Database path, two folders above this file |
-| 18 | How many tasks to retrieve |
-| 20–27 | Instructions for the generative model |
-| 29 | Create the application |
-| 32–38 | Request body: strip spaces, then require at least 1 character |
-| 41–44 | `cosine_similarity`: convert both lists to NumPy arrays |
-| 46–49 | Reject different dimensions, `NaN` and infinity |
-| 51–55 | A zero vector scores 0 (avoids dividing by zero); otherwise the formula |
-| 58–60 | `retrieve_tasks`: embed the question |
-| 62–72 | Open read-only, select records and vectors, always close |
-| 74–82 | For each row: remove the vector text, parse it, score the task |
-| 84–85 | Sort highest first, keep the top `k` |
-| 88–95 | `build_prompt`: records without their scores, then the question |
-| 98–99 | Register `POST /chat`; a plain `def` runs in a worker thread |
-| 101–108 | Retrieve; turn database, stored-embedding or OpenAI errors into `503` |
-| 110–115 | Join instructions and records, call the model; OpenAI errors become `503` |
-| 117 | Return the answer and the evidence; FastAPI makes it JSON |
-| 120–121 | Start Uvicorn on port 9010 when run as a module |
+| 13–15 | Import `embed`, `chat` and the MLflow helpers; this sets up the OpenAI clients |
+| 17–18 | Turn on MLflow tracing for the app |
+| 20 | Database path, two folders above this file |
+| 22 | How many tasks to retrieve |
+| 24–31 | Instructions for the generative model |
+| 33 | Create the application |
+| 36–42 | Request body: strip spaces, then require at least 1 character |
+| 45–48 | `cosine_similarity`: convert both lists to NumPy arrays |
+| 50–53 | Reject different dimensions, `NaN` and infinity |
+| 55–59 | A zero vector scores 0 (avoids dividing by zero); otherwise the formula |
+| 62–64 | `retrieve_tasks` (traced): embed the question |
+| 66–76 | Open read-only, select records and vectors, always close |
+| 78–86 | For each row: remove the vector text, parse it, score the task |
+| 88–89 | Sort highest first, keep the top `k` |
+| 93–100 | `build_prompt` (traced): records without their scores, then the question |
+| 104–106 | Register `POST /chat` and trace it; a plain `def` runs in a worker thread |
+| 108–115 | Retrieve; turn database, stored-embedding or OpenAI errors into `503` |
+| 117–122 | Join instructions and records, call the model; OpenAI errors become `503` |
+| 124 | Return the answer and the evidence; FastAPI makes it JSON |
+| 127–128 | Start Uvicorn on port 9010 when run as a module |
 
 The model names and calls are in `src/utils/llm.py`. A failed OpenAI call returns
 `503` with the error's type, such as `AuthenticationError`, and not its full text.

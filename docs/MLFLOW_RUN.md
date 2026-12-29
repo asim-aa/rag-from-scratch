@@ -1,0 +1,105 @@
+# Running the project with MLflow
+
+What it all means is in [MLFLOW_CONCEPTS.md](MLFLOW_CONCEPTS.md).
+
+```mermaid
+flowchart LR
+    T1["1. MLflow"] --> T2["2. RAG server"] --> T3["3. MCP server"] --> T4["4. Send requests"] --> D["5. Read traces"]
+```
+
+## Before you start
+
+- `OPENAI_API_KEY` is in `src/.env`.
+- Packages are installed: `pip install -r requirements.txt`.
+- Each terminal starts in the project folder:
+
+```bash
+cd /Users/asim/Desktop/rag-from-scratch
+source .venv/bin/activate
+```
+
+Start MLflow first. An app started while it is off runs without tracing until you
+restart the app.
+
+## Terminal 1: MLflow
+
+```bash
+mlflow ui --host 127.0.0.1 --port 5000
+```
+
+Always start it from the project folder, so it finds the same saved data.
+
+## Terminal 2: RAG server
+
+```bash
+PYTHONPATH=src python -m rag.chat
+```
+
+## Terminal 3: MCP server
+
+```bash
+python src/mcp/my_mcp_server.py
+```
+
+## Terminal 4: send requests
+
+Agent:
+
+```bash
+python src/agent/my_agent.py
+```
+
+MCP client (needs terminal 3):
+
+```bash
+python src/mcp/my_mcp_client.py
+```
+
+RAG (needs terminal 2):
+
+```bash
+curl -X POST http://localhost:9010/chat \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Which tasks involve authentication?"}'
+```
+
+Evals, which also log scores:
+
+```bash
+python labs/02_evals/eval_rag.py
+```
+
+These requests call OpenAI, which costs money.
+
+## Read the traces
+
+Open <http://127.0.0.1:5000>. Do not use `localhost:5000`: on macOS, AirPlay
+answers there.
+
+1. Choose an experiment.
+2. Open **Traces** and click one.
+3. Expand the spans and click each to see its inputs, outputs and time.
+
+| Experiment | After running | You should find |
+|---|---|---|
+| `RAG` | the `curl` request | `user_chat` with its steps |
+| `My Agent` | the agent | Model and tool calls |
+| `MCP` | the MCP client | Model and tool calls |
+| `MCP Server` | the MCP client | `multiply`, `get_weather` |
+| `RAG Evaluations` | the evals | A `Baseline` run with two accuracy metrics, and traces |
+
+For the scores, open `RAG Evaluations`, then **Runs**. Menu names can differ
+between MLflow versions.
+
+## If something goes wrong
+
+| You see | Fix |
+|---|---|
+| `MLflow is not running ...: tracing is off.` | Start terminal 1, then restart the app |
+| `403` in the browser | Use `127.0.0.1`, not `localhost` |
+| `address already in use` | It is already running; use it or stop it with `Ctrl+C` |
+| `All connection attempts failed` from the MCP client | Start terminal 3 |
+| `No module named 'utils'` | Use the `PYTHONPATH=src` command for the RAG server |
+| No new traces | Restart the app after changing its code |
+
+Stop a server with `Ctrl+C`.
