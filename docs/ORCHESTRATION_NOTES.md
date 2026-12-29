@@ -186,6 +186,76 @@ flowchart TD
 | Orchestration agent | An agent that coordinates agents or components |
 | Multi-agent system | Several agents working toward a goal |
 
+## How we built it
+
+[labs/03_orchestration](../labs/03_orchestration/README.md) has all three
+patterns, using the app's own functions and the local Ollama model. The snippets
+below are shortened from `orchestration.py`.
+
+### Sequential: call the steps in order
+
+```python
+def sequential(question):
+    return generate_answer(build_prompt(question, retrieve_tasks(question)))
+```
+
+### Conditional: ask the model, then branch
+
+```python
+route = chat([{"role": "user", "content":
+    f"Is this about a team's work tasks? Reply only yes or no.\n\n{question}"}])["content"]
+if route.strip().lower().startswith("yes"):
+    return sequential(question)
+return chat([{"role": "user", "content": question}])["content"]
+```
+
+### Agentic: loop until the model stops asking for tools
+
+```python
+for _ in range(max_steps):                 # never loop forever
+    reply = chat(messages, TOOLS)          # model sees the tool descriptions
+    messages.append(reply)                 # state: the conversation so far
+    if not reply.get("tool_calls"):
+        return reply["content"]            # done
+    for call in reply["tool_calls"]:
+        name, args = call["function"]["name"], call["function"]["arguments"]
+        messages.append({"role": "tool", "tool_name": name,
+                         "content": run_tool(name, args)})
+return "Stopped: step limit reached."
+```
+
+### Hybrid: code checks the model's request
+
+```python
+def run_tool(name, args):
+    if name == "search_tasks" and args.get("query"):
+        ...  # run the search
+    if name == "tasks_by_status" and args.get("status") in STATUSES:
+        ...  # list matching tasks
+    return "Error: unknown tool or invalid argument."
+```
+
+The error goes back to the model as the tool's result, so it can try again.
+
+- **State** here is the `messages` list. Each round adds to it.
+- **Errors:** bad tool calls are rejected and the loop is limited. A model or
+  database failure still stops the lab script.
+
+### Same question, different result
+
+```bash
+python labs/03_orchestration/orchestration.py "Who has blocked work?"
+```
+
+| Pattern | What happened when tested |
+|---|---|
+| Sequential | Found nobody: search did not retrieve the blocked task |
+| Conditional | Same: it routed to the same search |
+| Agentic | Called `tasks_by_status("blocked")` and found Hannah Kim |
+
+The agentic version did better because it had a tool that fits the question, not
+just because a model was in charge.
+
 ## Do we need a framework?
 
 No. Functions, conditions and loops are enough. Frameworks help as workflows grow.
