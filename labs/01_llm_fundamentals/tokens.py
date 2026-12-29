@@ -10,7 +10,7 @@ os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 logging.disable(logging.WARNING)  # Hide library notices to keep output clean.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from embeds import model
+from utils.llm import model
 
 DEMO = "Hello, world! Zyxqorp deployed v2.5.1 on 12/26/2026 🚀"
 

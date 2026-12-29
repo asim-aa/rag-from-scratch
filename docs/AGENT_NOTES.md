@@ -64,7 +64,7 @@ sequenceDiagram
 This is the expected flow. The model decides what to call, so a real run can
 differ.
 
-**What we did:** Read and committed `src/my_agent.py`. It has two tools:
+**What we did:** Read and committed `src/agent/my_agent.py`. It has two tools:
 `multiply`, and `get_weather`, a stub that returns the same weather for any city.
 We did not run it; it needs an OpenAI API key in `.env`, which Git ignores.
 
@@ -80,11 +80,11 @@ kinds of request.
 
 ```mermaid
 flowchart TB
-    subgraph RAG["RAG (src/server.py)"]
+    subgraph RAG["RAG (src/rag/chat.py)"]
         direction LR
         Q1["question"] --> E["embed"] --> S["top 4 tasks"] --> G["granite4.2:3b"] --> A1["answer"]
     end
-    subgraph AG["Agent (src/my_agent.py)"]
+    subgraph AG["Agent (src/agent/my_agent.py)"]
         direction LR
         Q2["question"] --> M{"model:<br/>need a tool?"}
         M -->|yes| T["run tool"] --> M

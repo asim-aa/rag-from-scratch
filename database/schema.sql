@@ -25,6 +25,6 @@ CREATE TABLE tasks (
     created_date  TEXT NOT NULL CHECK (created_date IS date(created_date)),
 
     -- Embedding of task_desc as a JSON array of numbers. NULL until
-    -- src/vectorize_data.py fills it in.
+    -- src/database/vectorize_data.py fills it in.
     task_desc_vector TEXT
 );

@@ -11,8 +11,8 @@ Three parts:
 
 | Part | Job | Here |
 |---|---|---|
-| Server | Offers tools and runs them | `src/my_mcp_server.py` (FastMCP, port 9070) |
-| Client | Connects, lists tools, calls them | `MultiServerMCPClient` in `src/my_mcp_client.py` |
+| Server | Offers tools and runs them | `src/mcp/my_mcp_server.py` (FastMCP, port 9070) |
+| Client | Connects, lists tools, calls them | `MultiServerMCPClient` in `src/mcp/my_mcp_client.py` |
 | Model | Decides which tool to ask for | `gpt-4.1-mini` |
 
 The model never talks to the MCP server. It only asks for a tool; the client
@@ -46,7 +46,7 @@ A common comparison is USB: one plug shape, many devices.
 
 ### Our own before and after
 
-| | `src/my_agent.py` | MCP version |
+| | `src/agent/my_agent.py` | MCP version |
 |---|---|---|
 | Where tools live | Inside the agent script | In a separate server |
 | How the agent gets them | Listed in the code | Asked for at run time |
@@ -100,14 +100,14 @@ Terminal 1:
 
 ```bash
 source .venv/bin/activate
-python src/my_mcp_server.py
+python src/mcp/my_mcp_server.py
 ```
 
 Terminal 2:
 
 ```bash
 source .venv/bin/activate
-python src/my_mcp_client.py
+python src/mcp/my_mcp_client.py
 ```
 
 The client needs `OPENAI_API_KEY` in `src/.env`.

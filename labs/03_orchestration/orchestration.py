@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import httpx
 
-from server import OLLAMA_MODEL, build_prompt, generate_answer, retrieve_tasks
+from rag.chat import build_prompt, generate_answer, retrieve_tasks
+from utils.llm import OLLAMA_MODEL
 
 STATUSES = ("pending", "in_progress", "blocked", "completed")
 

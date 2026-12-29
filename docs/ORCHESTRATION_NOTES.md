@@ -27,7 +27,7 @@ It handles execution order, data flow, decisions, errors, state and efficiency.
 
 ## In our RAG app
 
-`src/server.py` already orchestrates. The `chat` function runs these steps in
+`src/rag/chat.py` already orchestrates. The `chat` function runs these steps in
 order and returns a 503 error if the database or Ollama fails.
 
 ```mermaid
@@ -107,7 +107,7 @@ flowchart TD
 ```
 
 The model picks tools and decides whether to continue, within limits the
-application sets. `src/my_agent.py` and `src/my_mcp_client.py` work this way.
+application sets. `src/agent/my_agent.py` and `src/mcp/my_mcp_client.py` work this way.
 
 | | Sequential | Conditional | Agentic |
 |---|---|---|---|

@@ -7,12 +7,12 @@ list of tasks; it finds the most relevant ones and a local model answers from th
 ## Architecture
 
 ```
-schema.sql + sampledata.sql ──> tasks.db <── vectorize_data.py ──> embeds.py
+schema.sql + sampledata.sql ──> tasks.db <── vectorize_data.py ──> utils/llm.py
                                    │                                  ▲
-client ── POST /chat ──> server.py ┴── read records and vectors       │
-                             │  embed the question ───────────────────┘
-                             │  rank by cosine similarity, take top 4
-                             └─ records + question ──> Ollama ──> answer
+client ── POST /chat ──> rag/chat.py ── read records and vectors      │
+                             │  embed the question ───────────────────┤
+                             │  rank by cosine similarity, take top 4 │
+                             └─ records + question ──> generate ──────┘ ──> Ollama
 ```
 
 ## Current scope and status
@@ -39,10 +39,19 @@ rag-from-scratch/
 │   ├── PHASE_01.md
 │   ├── PHASE_02.md
 │   └── PHASE_03.md
+├── labs/              standalone experiments, each with its own README
 ├── src/
-│   ├── embeds.py
-│   ├── server.py
-│   └── vectorize_data.py
+│   ├── agent/
+│   │   └── my_agent.py
+│   ├── database/
+│   │   └── vectorize_data.py
+│   ├── mcp/
+│   │   ├── my_mcp_client.py
+│   │   └── my_mcp_server.py
+│   ├── rag/
+│   │   └── chat.py
+│   └── utils/
+│       └── llm.py
 ├── requirements.txt
 ├── README.md
 └── .gitignore
@@ -54,9 +63,11 @@ rag-from-scratch/
 |---|---|
 | `database/schema.sql` | Defines the `tasks` table and its constraints |
 | `database/sampledata.sql` | Inserts 10 fictional tasks |
-| `src/embeds.py` | Turns text into a 384-number embedding |
-| `src/vectorize_data.py` | Adds the vector column if needed and fills it |
-| `src/server.py` | REST API: retrieval, prompt and generation |
+| `src/utils/llm.py` | Model calls: embeddings and Ollama generation |
+| `src/database/vectorize_data.py` | Adds the vector column if needed and fills it |
+| `src/rag/chat.py` | REST API: retrieval, prompt and generation |
+| `src/agent/my_agent.py` | LangChain tool-calling agent |
+| `src/mcp/` | MCP server and client |
 | `requirements.txt` | Pinned Python dependencies |
 | `docs/PHASE_01.md` | Learning notes and practice for Phase 1 |
 | `docs/PHASE_02.md` | Learning notes and practice for Phase 2 |
@@ -88,7 +99,7 @@ ollama pull granite4.2:3b    # if not (2.2 GB)
 rm -f database/tasks.db    # start fresh (deletes any local changes to the data)
 sqlite3 -bail database/tasks.db < database/schema.sql
 sqlite3 -bail database/tasks.db < database/sampledata.sql
-python src/vectorize_data.py
+python src/database/vectorize_data.py
 ```
 
 To upgrade an existing Phase 1 database, run only the last command. The first run
@@ -98,7 +109,7 @@ downloads the model (about 90 MB).
 
 ```bash
 source .venv/bin/activate
-uvicorn server:app --app-dir src --port 8001
+uvicorn rag.chat:app --app-dir src --port 8001
 ```
 
 Then open <http://localhost:8001/docs>, or in another terminal:

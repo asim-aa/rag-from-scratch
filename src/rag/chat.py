@@ -9,15 +9,9 @@ import numpy as np
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from embeds import embed
+from utils.llm import embed, generate
 
-DATABASE_PATH = Path(__file__).resolve().parent.parent / "database" / "tasks.db"
-
-# The generative model writes answers. It is separate from the embedding model
-# in embeds.py, which only turns text into vectors.
-OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_MODEL = "granite4.2:3b"
-OLLAMA_TIMEOUT_SECONDS = 120
+DATABASE_PATH = Path(__file__).resolve().parents[2] / "database" / "tasks.db"
 
 TOP_K = 4
 
@@ -100,21 +94,8 @@ def build_prompt(question: str, tasks: list[dict]) -> str:
 
 
 def generate_answer(prompt: str) -> str:
-    """Ask the local Ollama model to answer the prompt."""
-    response = httpx.post(
-        OLLAMA_URL,
-        json={
-            "model": OLLAMA_MODEL,
-            "system": INSTRUCTIONS,
-            "prompt": prompt,
-            "stream": False,  # One complete reply instead of word-by-word pieces.
-            "think": False,  # No hidden reasoning step: faster.
-            "options": {"temperature": 0},  # Favour the most likely, factual wording.
-        },
-        timeout=OLLAMA_TIMEOUT_SECONDS,
-    )
-    response.raise_for_status()
-    return response.json()["response"].strip()
+    """Answer the prompt under this app's instructions."""
+    return generate(prompt, system=INSTRUCTIONS)
 
 
 # A plain `def` endpoint runs in a worker thread, so slow model calls
@@ -127,7 +108,7 @@ def chat(request: ChatRequest) -> dict:
     except sqlite3.Error as error:
         raise HTTPException(503, f"Database unavailable: {error}")
     except (ValueError, TypeError) as error:
-        raise HTTPException(503, f"Invalid embeddings ({error}). Run src/vectorize_data.py.")
+        raise HTTPException(503, f"Invalid embeddings ({error}). Run src/database/vectorize_data.py.")
 
     prompt = build_prompt(request.question, tasks)
 

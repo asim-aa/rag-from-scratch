@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 import httpx
 import numpy as np
 
-from embeds import embed, model
+from utils.llm import embed, model
 
 OLLAMA = "http://localhost:11434/api"
 NAME = "granite4.2:3b"

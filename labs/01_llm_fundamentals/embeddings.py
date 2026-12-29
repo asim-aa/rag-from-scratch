@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import numpy as np
 
-from embeds import embed
+from utils.llm import embed
 
 # Edit these, or pass your own sentences as command-line arguments.
 SENTENCES = sys.argv[1:] or [

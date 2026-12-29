@@ -8,7 +8,7 @@ them to the prompt, then let a model **write** an answer from them.
 ```
  Preparation (run once, and again whenever task text changes)
 
-   schema.sql + sampledata.sql ──> tasks.db <── vectorize_data.py ──> embeds.py
+   schema.sql + sampledata.sql ──> tasks.db <── vectorize_data.py ──> utils/llm.py
                                                  (stores vectors)
 
  Each request
@@ -16,9 +16,9 @@ them to the prompt, then let a model **write** an answer from them.
    curl / Swagger
         │  POST /chat {"question": "..."}
         ▼
-   Uvicorn ──> FastAPI + Pydantic (server.py)      invalid body ──> 422
+   Uvicorn ──> FastAPI + Pydantic (rag/chat.py)    invalid body ──> 422
         │
-        │ 1. embed(question) ───────────> embeds.py (all-MiniLM-L6-v2)
+        │ 1. embed(question) ───────────> utils/llm.py (all-MiniLM-L6-v2)
         │ 2. SELECT records + vectors <── tasks.db (read-only)
         │ 3. cosine similarity, sort, keep top 4             RETRIEVAL
         │ 4. instructions + records + question               AUGMENTATION
@@ -33,9 +33,9 @@ them to the prompt, then let a model **write** an answer from them.
 |---|---|---|
 | `database/schema.sql` | Defines the table | `sqlite3`, once |
 | `database/sampledata.sql` | Adds 10 tasks | `sqlite3`, once |
-| `src/embeds.py` | Text to vector | both Python files below |
-| `src/vectorize_data.py` | Stores one vector per task | you, on the command line |
-| `src/server.py` | Retrieves, builds the prompt, generates | Uvicorn |
+| `src/utils/llm.py` | Embeds text and calls Ollama | both Python files below |
+| `src/database/vectorize_data.py` | Stores one vector per task | you, on the command line |
+| `src/rag/chat.py` | Retrieves, builds the prompt, generates | Uvicorn |
 
 The two Python programs never call each other. They share the database and
 `embed()`. Using the same model on both sides is what makes the vectors comparable.
@@ -45,8 +45,8 @@ The two Python programs never call each other. They share the database and
 ### Client-server architecture
 - **Why:** many programs can use one service without containing its logic.
 - **What:** a client asks; a server listens and replies.
-- **How here:** curl or Swagger is the client, `server.py` the server.
-  `server.py` is also a client of Ollama.
+- **How here:** curl or Swagger is the client, `rag/chat.py` the server.
+  `rag/chat.py` is also a client of Ollama.
 
 ### REST APIs
 - **Why:** a shared, predictable way for programs to talk over the web.
@@ -75,7 +75,7 @@ The two Python programs never call each other. They share the database and
 ### Uvicorn
 - **Why:** FastAPI describes the app but does not listen on a network port.
 - **What:** the server program that receives HTTP and calls the app.
-- **How here:** `uvicorn server:app` means "the `app` object in `server.py`".
+- **How here:** `uvicorn rag.chat:app` means "the `app` object in `rag/chat.py`".
 
 ### Pydantic
 - **Why:** never assume incoming data is correct.
@@ -174,34 +174,34 @@ similarity = 4 / (√5 × √5) = 4 / 5 = 0.8
 - **How here:** grounding instructions, and the records are returned so you can
   check the answer against them. This lowers the risk; it does not remove it.
 
-## Walkthrough of `src/server.py`
+## Walkthrough of `src/rag/chat.py`
 
 | Lines | What happens |
 |---|---|
 | 1 | Module docstring |
 | 3–5 | Standard library: JSON, SQLite, file paths |
-| 7–10 | HTTPX (call Ollama), NumPy (maths), FastAPI, Pydantic |
-| 12 | Import `embed`; this also loads the embedding model at startup |
-| 14 | Database path relative to this file |
-| 16–20 | Ollama URL, model name, timeout |
-| 22 | How many tasks to retrieve |
-| 24–31 | Instructions for the generative model |
-| 33 | Create the application |
-| 36–42 | Request body: strip spaces, then require at least 1 character |
-| 45–48 | `cosine_similarity`: convert both lists to NumPy arrays |
-| 50–53 | Reject different dimensions, `NaN` and infinity |
-| 55–59 | A zero vector scores 0 (avoids dividing by zero); otherwise the formula |
-| 62–64 | `retrieve_tasks`: embed the question |
-| 66–76 | Open read-only, select records and vectors, always close |
-| 78–86 | For each row: remove the vector text, parse it, score the task |
-| 88–89 | Sort highest first, keep the top `k` |
-| 92–99 | `build_prompt`: records without their scores, then the question |
-| 102–115 | `generate_answer`: POST to Ollama with a timeout |
-| 116–117 | Raise on an HTTP error status; return the text |
-| 120–122 | Register `POST /chat`; a plain `def` runs in a worker thread |
-| 123–130 | Retrieve; turn database or embedding errors into `503` |
-| 132–137 | Build the prompt and generate; turn Ollama errors into `503` |
-| 139 | Return the answer and the evidence; FastAPI makes it JSON |
+| 7–10 | HTTPX (errors), NumPy (maths), FastAPI, Pydantic |
+| 12 | Import `embed` and `generate`; this also loads the embedding model at startup |
+| 14 | Database path, two folders above this file |
+| 16 | How many tasks to retrieve |
+| 18–25 | Instructions for the generative model |
+| 27 | Create the application |
+| 30–36 | Request body: strip spaces, then require at least 1 character |
+| 39–42 | `cosine_similarity`: convert both lists to NumPy arrays |
+| 44–47 | Reject different dimensions, `NaN` and infinity |
+| 49–53 | A zero vector scores 0 (avoids dividing by zero); otherwise the formula |
+| 56–58 | `retrieve_tasks`: embed the question |
+| 60–70 | Open read-only, select records and vectors, always close |
+| 72–80 | For each row: remove the vector text, parse it, score the task |
+| 82–83 | Sort highest first, keep the top `k` |
+| 86–93 | `build_prompt`: records without their scores, then the question |
+| 96–98 | `generate_answer`: call `generate` with the instructions |
+| 103–104 | Register `POST /chat`; a plain `def` runs in a worker thread |
+| 106–111 | Retrieve; turn database or embedding errors into `503` |
+| 113–118 | Build the prompt and generate; turn Ollama errors into `503` |
+| 120 | Return the answer and the evidence; FastAPI makes it JSON |
+
+The Ollama URL, model name, timeout and request are in `src/utils/llm.py`.
 
 ## Run and test it
 
@@ -210,7 +210,7 @@ From the project root, with the setup in the README done and Ollama running:
 ```bash
 source .venv/bin/activate
 ollama list                      # granite4.2:3b should be listed
-uvicorn server:app --app-dir src --port 8001
+uvicorn rag.chat:app --app-dir src --port 8001
 ```
 
 Port 8001 is used because 8000 is often taken. Stop with `Ctrl+C`. Add
@@ -251,7 +251,7 @@ on a handful of questions, so treat them as a starting point.
 
 Also:
 - **Stale embeddings:** editing `task_desc` does not update its vector. Run
-  `python src/vectorize_data.py`. The server cannot detect this.
+  `python src/database/vectorize_data.py`. The server cannot detect this.
 - **Metadata:** only `task_desc` is embedded, so "tasks assigned to Mei" or
   "due next week" does not filter by those columns. That needs SQL `WHERE`.
 - **No current date** is given to the model, so it cannot judge "overdue".
@@ -271,7 +271,7 @@ Also:
 
 ## Coding exercises
 
-Undo any of these with `git restore src/server.py`.
+Undo any of these with `git restore src/rag/chat.py`.
 
 1. **Cosine by hand.** Compute the similarity of `[3, 4]` and `[4, 3]` on paper,
    then check it with `cosine_similarity` (run `python` with `PYTHONPATH=src`).

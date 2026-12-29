@@ -16,8 +16,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import httpx
 
-import server
-from vectorize_data import vectorize_tasks
+from rag import chat as rag
+from database.vectorize_data import vectorize_tasks
 
 DATABASE = HERE / "eval.db"
 
@@ -75,7 +75,7 @@ def build_database():
     vectorize_tasks(connection)
     connection.commit()
     connection.close()
-    server.DATABASE_PATH = DATABASE
+    rag.DATABASE_PATH = DATABASE
 
 
 def query(sql, values=()):
@@ -100,7 +100,7 @@ def filtered_search(question):
         for status in ("pending", "in_progress", "blocked", "completed"):
             if mentions(question, status.replace("_", " ")):
                 return query(f"{select} WHERE status = ?", [status])
-    return server.retrieve_tasks(question)
+    return rag.retrieve_tasks(question)
 
 
 # ---------- Grading ----------
@@ -116,7 +116,7 @@ def grade(question, ids, words, search):
     tasks = search(question)
     found = ids <= {task["id"] for task in tasks}
     try:
-        answer = server.generate_answer(server.build_prompt(question, tasks))
+        answer = rag.generate_answer(rag.build_prompt(question, tasks))
     except httpx.HTTPError as error:  # A slow reply fails the case, not the run.
         return found, False, f"(no reply: {error})"
     return found, all(mentions(answer, word) for word in words), answer
@@ -126,7 +126,7 @@ def grade(question, ids, words, search):
 
 def main():
     build_database()
-    searches = (server.retrieve_tasks, filtered_search)
+    searches = (rag.retrieve_tasks, filtered_search)
     found = [0, 0]
     correct = [0, 0]
     failures = []

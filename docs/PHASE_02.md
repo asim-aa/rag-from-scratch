@@ -6,10 +6,10 @@
                       all-MiniLM-L6-v2 (pretrained model, cached on disk)
                                      ▲
                                      │ loads once
-                              src/embeds.py          text ──> list of 384 floats
+                              src/utils/llm.py          text ──> list of 384 floats
                                      ▲
-                                     │ from embeds import embed
-                            src/vectorize_data.py
+                                     │ from utils.llm import embed
+                            src/database/vectorize_data.py
                               │              ▲
       UPDATE task_desc_vector │              │ SELECT id, task_desc
                               ▼              │
@@ -47,7 +47,7 @@ Nothing searches the vectors yet. This phase only creates and stores them.
 - **Why:** embedding all stored text in advance means it is not redone for every
   future question.
 - **What:** converting data into vectors and keeping them.
-- **How here:** `vectorize_data.py` embeds all 10 descriptions. Only natural
+- **How here:** `database/vectorize_data.py` embeds all 10 descriptions. Only natural
   language is embedded. Names, statuses and dates are exact values, which SQL
   filters better (`WHERE status = 'pending'`).
 
@@ -63,7 +63,7 @@ Nothing searches the vectors yet. This phase only creates and stores them.
 - **Why:** write embedding logic once and use it in many places.
 - **What:** a `.py` file is a module. `import` runs it once per program and makes
   its names available.
-- **How here:** `from embeds import embed`. The model line in `embeds.py` runs at
+- **How here:** `from utils.llm import embed`. The model line in `utils/llm.py` runs at
   that first import, so the model loads once however often you call `embed`.
 
 ### JSON serialization and deserialization
@@ -95,17 +95,18 @@ Nothing searches the vectors yet. This phase only creates and stores them.
 | File | Knows about | Does not know about |
 |---|---|---|
 | `schema.sql` | table structure | Python, models |
-| `embeds.py` | the model | databases |
-| `vectorize_data.py` | the database | how embeddings are computed |
+| `utils/llm.py` | the model | databases |
+| `database/vectorize_data.py` | the database | how embeddings are computed |
 
-## Walkthrough: `src/embeds.py`
+## Walkthrough: `src/utils/llm.py`
 
 1. `from sentence_transformers import SentenceTransformer` imports the library.
 2. `model = SentenceTransformer("all-MiniLM-L6-v2")` loads the model at import.
 3. `embed(text)` calls `model.encode(text)`, which returns a NumPy array, and
    converts it with `.tolist()` into ordinary Python floats.
+4. `generate(prompt, system)` calls Ollama. It belongs to Phase 3.
 
-## Walkthrough: `src/vectorize_data.py`
+## Walkthrough: `src/database/vectorize_data.py`
 
 1. `DATABASE_PATH` is built from the script's own location, so it works from any
    current directory.
@@ -122,8 +123,8 @@ To add another text field later, give it its own vector column and extend the
 
 ## How the files communicate
 
-Running `python src/vectorize_data.py` puts `src/` on Python's import path, so
-`from embeds import embed` finds `embeds.py`. The pipeline passes a string in and
+Running `python src/database/vectorize_data.py` starts a script that adds `src/` to Python's
+import path, so `from utils.llm import embed` finds `utils/llm.py`. The pipeline passes a string in and
 gets a list of floats back. That function call is their only connection, which is
 why a later phase can reuse `embed` on a user's question. Questions and stored
 tasks **must** use the same model, or their vectors cannot be compared.
@@ -143,10 +144,10 @@ sqlite3 -bail database/tasks.db < database/schema.sql
 sqlite3 -bail database/tasks.db < database/sampledata.sql
 
 # Try the embedding engine
-PYTHONPATH=src python -c "from embeds import embed; v = embed('Hello'); print(len(v), v[:5])"
+PYTHONPATH=src python -c "from utils.llm import embed; v = embed('Hello'); print(len(v), v[:5])"
 
 # Vectorize (safe to run repeatedly)
-python src/vectorize_data.py
+python src/database/vectorize_data.py
 
 # Check the result: expect 10 rows of 384
 sqlite3 -box database/tasks.db \
@@ -178,4 +179,4 @@ network check once the model is cached, prefix a command with `HF_HUB_OFFLINE=1`
 3. **Embed only what is missing.** Add `WHERE task_desc_vector IS NULL` to the
    `SELECT` in `vectorize_tasks`. Run it twice and explain the counts. Then change
    one description in a copy of the database and explain why this version is now
-   wrong for that row. Undo with `git restore src/vectorize_data.py`.
+   wrong for that row. Undo with `git restore src/database/vectorize_data.py`.

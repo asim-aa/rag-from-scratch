@@ -5,10 +5,12 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from embeds import embed
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/
+
+from utils.llm import embed
 
 # Built from this file's location, so the script works from any directory.
-DATABASE_PATH = Path(__file__).resolve().parent.parent / "database" / "tasks.db"
+DATABASE_PATH = Path(__file__).resolve().parents[2] / "database" / "tasks.db"
 
 
 def add_vector_column(connection: sqlite3.Connection) -> None:

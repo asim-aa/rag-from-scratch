@@ -29,7 +29,7 @@ python labs/01_llm_fundamentals/tokens.py
 
 **Code walkthrough**
 
-1. `from embeds import model` loads the model the RAG app uses.
+1. `from utils.llm import model` loads the model the RAG app uses.
 2. `model.tokenizer(text, return_special_tokens_mask=True)` returns the IDs and a
    mask marking the tokens the tokenizer added itself.
 3. `convert_ids_to_tokens` turns IDs back into readable pieces.
@@ -134,7 +134,7 @@ You can also edit the `SENTENCES` list in the script.
 
 **Code walkthrough**
 
-1. `embed()` is imported from `src/embeds.py`, the same function the app uses.
+1. `embed()` is imported from `src/utils/llm.py`, the same function the app uses.
 2. Each vector's length and first five values are printed. A single value has no
    readable meaning by itself.
 3. `combinations` produces every pair, and `a @ b / (norm(a) * norm(b))` scores it.
