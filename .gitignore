@@ -18,3 +18,7 @@ venv/
 # Environment files and secrets
 .env
 .env.*
+
+# MLflow run data
+mlruns/
+mlartifacts/
