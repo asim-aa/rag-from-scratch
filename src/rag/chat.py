@@ -103,9 +103,9 @@ def user_chat(request: ChatRequest) -> dict:
     except sqlite3.Error as error:
         raise HTTPException(503, f"Database unavailable: {error}")
     except (ValueError, TypeError) as error:
-        raise HTTPException(503, f"Invalid embeddings ({error}). Run src/vectorize_data.py.")
+        raise HTTPException(503, f"Invalid embeddings ({error}). Run src/database/vectorize_data.py.")
 
-    system_prompt = build_prompt(request.question, tasks)
+    system_prompt = INSTRUCTIONS + "\n\n" + build_prompt(request.question, tasks)
 
     try:
         answer = chat(system_prompt, request.question)

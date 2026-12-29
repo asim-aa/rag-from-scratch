@@ -27,18 +27,18 @@ It handles execution order, data flow, decisions, errors, state and efficiency.
 
 ## In our RAG app
 
-`src/rag/chat.py` already orchestrates. The `chat` function runs these steps in
-order and returns a 503 error if the database or Ollama fails.
+`src/rag/chat.py` already orchestrates. The `user_chat` function runs these steps
+in order and returns a 503 error if the database or stored embeddings fail.
 
 ```mermaid
 flowchart LR
-    Q["question"] --> R["retrieve_tasks<br/>embed, read, rank"] --> P["build_prompt"] --> G["generate_answer"] --> A["answer"]
+    Q["question"] --> R["retrieve_tasks<br/>embed, read, rank"] --> P["build_prompt"] --> G["chat"] --> A["answer"]
 ```
 
 ```python
 tasks = retrieve_tasks(question)
-prompt = build_prompt(question, tasks)
-answer = generate_answer(prompt)
+system_prompt = INSTRUCTIONS + "\n\n" + build_prompt(question, tasks)
+answer = chat(system_prompt, question)
 ```
 
 ## Three patterns
@@ -189,14 +189,16 @@ flowchart TD
 ## How we built it
 
 [labs/03_orchestration](../labs/03_orchestration/README.md) has all three
-patterns, using the app's own functions and the local Ollama model. The snippets
+patterns, using the app's own functions. A local Ollama model routes and picks tools; the
+app's OpenAI models do the search and the `sequential` answer. The snippets
 below are shortened from `orchestration.py`.
 
 ### Sequential: call the steps in order
 
 ```python
 def sequential(question):
-    return generate_answer(build_prompt(question, retrieve_tasks(question)))
+    records = build_prompt(question, retrieve_tasks(question))
+    return answer_with(INSTRUCTIONS + "\n\n" + records, question)   # the app's chat()
 ```
 
 ### Conditional: ask the model, then branch

@@ -2,7 +2,7 @@
 
 A small RAG (retrieval-augmented generation) application, built step by step to
 learn databases, backend development and AI engineering. Ask a question about a
-list of tasks; it finds the most relevant ones and a local model answers from them.
+list of tasks; it finds the most relevant ones and a language model answers from them.
 
 ## Architecture
 
@@ -24,8 +24,7 @@ sample records.
 embedded with OpenAI `text-embedding-3-small` and stored as JSON.
 
 **Phase 3 (RAG API): complete.** `POST /chat` retrieves relevant tasks and
-generates an answer with OpenAI `gpt-4.1-mini`. The notes in `docs/PHASE_*.md`
-describe the earlier local-model version. There is no frontend,
+generates an answer with OpenAI `gpt-4.1-mini`. There is no frontend,
 authentication or conversation memory. See the limitations in
 [docs/PHASE_03.md](docs/PHASE_03.md#limitations-seen-in-testing).
 

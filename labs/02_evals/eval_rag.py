@@ -114,7 +114,7 @@ def grade(question, ids, words, search):
     tasks = search(question)
     found = ids <= {task["id"] for task in tasks}
     try:
-        answer = rag.chat(rag.build_prompt(question, tasks), question)
+        answer = rag.chat(rag.INSTRUCTIONS + "\n\n" + rag.build_prompt(question, tasks), question)
     except Exception as error:  # A failed reply fails the case, not the run.
         return found, False, f"(no reply: {error})"
     return found, all(mentions(answer, word) for word in words), answer

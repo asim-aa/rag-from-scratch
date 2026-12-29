@@ -82,7 +82,7 @@ kinds of request.
 flowchart TB
     subgraph RAG["RAG (src/rag/chat.py)"]
         direction LR
-        Q1["question"] --> E["embed"] --> S["top 4 tasks"] --> G["granite4.2:3b"] --> A1["answer"]
+        Q1["question"] --> E["embed"] --> S["top 4 tasks"] --> G["gpt-4.1-mini"] --> A1["answer"]
     end
     subgraph AG["Agent (src/agent/my_agent.py)"]
         direction LR

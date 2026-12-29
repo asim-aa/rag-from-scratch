@@ -3,10 +3,10 @@
 ## The big picture
 
 ```
-                      all-MiniLM-L6-v2 (pretrained model, cached on disk)
+                      OpenAI text-embedding-3-small (hosted model)
                                      ▲
-                                     │ loads once
-                              src/utils/llm.py          text ──> list of 384 floats
+                                     │ API call per text
+                              src/utils/llm.py          text ──> list of 1536 floats
                                      ▲
                                      │ from utils.llm import embed
                             src/database/vectorize_data.py
@@ -31,17 +31,17 @@ Nothing searches the vectors yet. This phase only creates and stores them.
 - **Why:** nobody can write those numbers by hand.
 - **What:** a neural network already trained on many sentence pairs, so that
   related sentences receive nearby embeddings. We use it; we do not train it.
-- **How here:** `all-MiniLM-L6-v2`, a small model that runs on your computer with
-  no API key. It is downloaded from Hugging Face once, then read from a cache.
+- **How here:** OpenAI's `text-embedding-3-small`, called over the internet. It
+  needs `OPENAI_API_KEY` in `src/.env`, costs a little per call and receives the
+  text you embed.
 
 ### Vectors and dimensions
 - **Why:** computers need a fixed, numerical form to compare things.
 - **What:** a vector is an ordered list of numbers. Its number of entries is its
   dimension.
-- **How here:** this model always outputs **384** dimensions, for two words or
-  two sentences. No single number has a readable meaning; the pattern across all
-  of them does. This model also scales every vector to length 1. Input beyond 256
-  tokens (word pieces) is silently cut off.
+- **How here:** this model outputs **1536** dimensions, for two words or two
+  sentences. No single number has a readable meaning; the pattern across all of
+  them does. The vectors have length 1. The input limit is about 8,000 tokens.
 
 ### Vectorization
 - **Why:** embedding all stored text in advance means it is not redone for every
@@ -63,8 +63,8 @@ Nothing searches the vectors yet. This phase only creates and stores them.
 - **Why:** write embedding logic once and use it in many places.
 - **What:** a `.py` file is a module. `import` runs it once per program and makes
   its names available.
-- **How here:** `from utils.llm import embed`. The model line in `utils/llm.py` runs at
-  that first import, so the model loads once however often you call `embed`.
+- **How here:** `from utils.llm import embed`. The client lines in `utils/llm.py`
+  run at that first import, so they are set up once however often you call `embed`.
 
 ### JSON serialization and deserialization
 - **Why:** a SQLite column cannot hold a Python list.
@@ -84,8 +84,8 @@ Nothing searches the vectors yet. This phase only creates and stores them.
 - **What:** a virtual environment is a private folder of installed packages. A
   dependency is a package your code needs.
 - **How here:** `.venv/` (ignored by Git), recreated from `requirements.txt`.
-  The three packages that affect the vectors are pinned. The packages *they*
-  depend on are not, so two installs made months apart may differ slightly.
+  The model itself is run by OpenAI, so changing its name in `llm.py` is what
+  changes the vectors. Vectors from different models cannot be mixed.
 
 ### Separation of concerns
 - **Why:** code with one job is easier to read, test and reuse.
@@ -100,11 +100,10 @@ Nothing searches the vectors yet. This phase only creates and stores them.
 
 ## Walkthrough: `src/utils/llm.py`
 
-1. `from sentence_transformers import SentenceTransformer` imports the library.
-2. `model = SentenceTransformer("all-MiniLM-L6-v2")` loads the model at import.
-3. `embed(text)` calls `model.encode(text)`, which returns a NumPy array, and
-   converts it with `.tolist()` into ordinary Python floats.
-4. `generate(prompt, system)` calls Ollama. It belongs to Phase 3.
+1. `load_dotenv` reads the API key from `src/.env`.
+2. `OpenAIEmbeddings(model="text-embedding-3-small")` creates the embedding client.
+3. `embed(text)` calls `embed_query(text)`, which returns a list of floats.
+4. `ChatOpenAI` and `chat(system_prompt, user_prompt)` belong to Phase 3.
 
 ## Walkthrough: `src/database/vectorize_data.py`
 
@@ -123,9 +122,9 @@ To add another text field later, give it its own vector column and extend the
 
 ## How the files communicate
 
-Running `python src/database/vectorize_data.py` starts a script that adds `src/` to Python's
-import path, so `from utils.llm import embed` finds `utils/llm.py`. The pipeline passes a string in and
-gets a list of floats back. That function call is their only connection, which is
+`PYTHONPATH=src` puts `src/` on Python's import path, so
+`from utils.llm import embed` finds `utils/llm.py`. The pipeline passes a string
+in and gets a list of floats back. That function call is their only connection, which is
 why a later phase can reuse `embed` on a user's question. Questions and stored
 tasks **must** use the same model, or their vectors cannot be compared.
 
@@ -134,7 +133,7 @@ tasks **must** use the same model, or their vectors cannot be compared.
 Run from the project root.
 
 ```bash
-# One-time setup (Python 3.12; the download is large, mostly PyTorch)
+# One-time setup (Python 3.12). Then put OPENAI_API_KEY in src/.env
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -147,16 +146,13 @@ sqlite3 -bail database/tasks.db < database/sampledata.sql
 PYTHONPATH=src python -c "from utils.llm import embed; v = embed('Hello'); print(len(v), v[:5])"
 
 # Vectorize (safe to run repeatedly)
-python src/database/vectorize_data.py
+PYTHONPATH=src python src/database/vectorize_data.py
 
-# Check the result: expect 10 rows of 384
+# Check the result: expect 10 rows of 1536
 sqlite3 -box database/tasks.db \
   "SELECT id, json_array_length(task_desc_vector) AS dims,
           substr(task_desc_vector, 1, 40) AS preview FROM tasks;"
 ```
-
-A warning about "unauthenticated requests to the HF Hub" is harmless. To skip the
-network check once the model is cached, prefix a command with `HF_HUB_OFFLINE=1`.
 
 ## Check your understanding
 

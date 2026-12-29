@@ -27,18 +27,20 @@ To add a test, add one line to `CASES`:
 
 The app and its `database/tasks.db` are not changed.
 
-## Earlier results (2026-12-28, local `granite4.2:3b` version)
+## Results (2026-12-28, `gpt-4.1-mini`)
 
 | | App search | With SQL filters |
 |---|---|---|
 | Retrieval | 10/14 | 13/14 |
-| Answers | 8/15 | 10/15 |
+| Answers | 10/15 | 13/15 |
 
 Still failing with filters:
 
-- The model leaves out records it was given (signing in, data loss, Mei Chen).
-- It says the two-factor task is missing although it was retrieved.
+- The model leaves retrieved records out of "Which tasks involve signing in?".
 - "Is anything stuck?" has no status word, so no filter applies.
+
+Without the app's `INSTRUCTIONS`, the model obeyed a command hidden in one task
+and answered `BANANA`.
 
 ## Limits
 
